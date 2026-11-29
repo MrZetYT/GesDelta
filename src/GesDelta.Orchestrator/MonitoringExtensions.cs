@@ -39,6 +39,16 @@ public static class MonitoringExtensions
         
         builder.Services.Configure<DetectorOptions>(
             builder.Configuration.GetSection("Detector"));
+        
+        builder.Services.Configure<LlmOrchestrationOptions>(
+            builder.Configuration.GetSection("Orchestration:Llm"));
+
+        builder.Services.Configure<LlmOptions>(
+            builder.Configuration.GetSection("Llm"));
+
+        builder.Services.Configure<AnalyzerOptions>(
+            builder.Configuration.GetSection("Analyzer"));
+
 
         builder.Services.AddScoped<Collector>();
         builder.Services.AddScoped<IMonitoringService, MonitoringService>();
