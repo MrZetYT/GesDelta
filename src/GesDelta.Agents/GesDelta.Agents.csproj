@@ -15,4 +15,9 @@
       <PackageReference Include="AngleSharp" Version="1.10.5" />
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="prompts/analyzer.md"
+                          LogicalName="GesDelta.Prompts.analyzer.md" />
+    </ItemGroup>
+
 </Project>
