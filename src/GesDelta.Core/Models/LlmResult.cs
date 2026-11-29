@@ -5,4 +5,7 @@ public sealed record LlmResult(
     string? Text,
     string? Reason,
     int TokensUsed,
-    string ModelUsed);
+    string ModelUsed)
+{
+    public string? RawText { get; init; }
+}

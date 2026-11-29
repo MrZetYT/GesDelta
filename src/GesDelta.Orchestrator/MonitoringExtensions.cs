@@ -49,7 +49,6 @@ public static class MonitoringExtensions
         builder.Services.Configure<AnalyzerOptions>(
             builder.Configuration.GetSection("Analyzer"));
 
-
         builder.Services.AddScoped<Collector>();
         builder.Services.AddScoped<IMonitoringService, MonitoringService>();
         builder.Services.AddScoped<CollectRunner>();
@@ -59,6 +58,8 @@ public static class MonitoringExtensions
         builder.Services.AddScoped<Detector>();
         builder.Services.AddSingleton<IParser, Parser>();
         builder.Services.AddSingleton(TimeProvider.System);
+        
+        builder.Services.AddLlm(builder.Configuration);
 
         return builder;
     }
