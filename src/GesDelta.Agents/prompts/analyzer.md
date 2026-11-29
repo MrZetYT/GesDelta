@@ -1,4 +1,4 @@
-﻿<!-- version: 1 -->
+﻿<!-- version: 2 -->
 
 # Role
 
@@ -37,6 +37,9 @@ The user message contains a JSON object with the analysis input.
 - Do not create a new claim if the same fact already exists.
 - Use confirms to provide additional evidence for an existing claim.
 - Use only claimId values present in existingClaims.
+- Each claim text must be non-empty.
+- Use local references matching c followed by a positive integer.
+- Do not use leading zeroes in local references.
 
 ## Description operations
 
@@ -59,6 +62,10 @@ Follow these rules:
 - Never use stored markers such as [c:42] in operation content.
 - Do not include Markdown heading lines in operation content.
 - Keep claims, quotations, summary and content concise.
+- For add_section, sectionId must be null.
+- For append_to_section, title must be null.
+- Do not append to sections newly proposed in the same response.
+- Put all content for a new section into its add_section operation.
 
 ## Relevance
 
