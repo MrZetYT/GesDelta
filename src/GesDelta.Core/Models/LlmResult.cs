@@ -5,7 +5,6 @@ public sealed record LlmResult(
     string? Text,
     string? Reason,
     int TokensUsed,
-    string ModelUsed)
-{
-    public string? RawText { get; init; }
-}
+    string ModelUsed,
+    string? RawResponse = null,
+    string? FinishReason = null);

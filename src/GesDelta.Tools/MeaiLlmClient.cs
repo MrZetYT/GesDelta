@@ -294,6 +294,9 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
         var tokens = GetTokensUsed(response);
 
         var text = response.Text;
+        
+        var rawResponse = response.Text;
+        var finishReason = response.FinishReason?.ToString();
 
         if (response.FinishReason == ChatFinishReason.Length)
         {
@@ -302,7 +305,9 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
                 Text: text,
                 Reason: "length",
                 TokensUsed: tokens,
-                ModelUsed: modelUsed);
+                ModelUsed: modelUsed,
+                RawResponse: rawResponse,
+                FinishReason: finishReason);
         }
 
         if (string.IsNullOrWhiteSpace(text))
@@ -312,7 +317,9 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
                 Text: text,
                 Reason: "empty",
                 TokensUsed: tokens,
-                ModelUsed: modelUsed);
+                ModelUsed: modelUsed,
+                RawResponse: rawResponse,
+                FinishReason: finishReason);
         }
 
         return new LlmResult(
@@ -320,7 +327,9 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
             Text: text,
             Reason: null,
             TokensUsed: tokens,
-            ModelUsed: modelUsed);
+            ModelUsed: modelUsed,
+            RawResponse: rawResponse,
+            FinishReason: finishReason);
     }
 
     private static int GetTokensUsed(ChatResponse response)
