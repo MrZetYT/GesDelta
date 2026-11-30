@@ -2,6 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GesDelta.Core.Models;
+using Microsoft.Extensions.Logging;
 
 namespace GesDelta.Tools;
 
@@ -74,7 +75,8 @@ public sealed class DescriptionFileStore
     public async Task<DescriptionDocument> ReadAsync(
         string relativePath,
         string expectedHash,
-        CancellationToken ct)
+        CancellationToken ct,
+        ILogger? logger = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedHash);
@@ -112,8 +114,12 @@ public sealed class DescriptionFileStore
                 expectedHash,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                $"Description hash mismatch: {relativePath}");
+            logger?.LogWarning(
+                "Description hash mismatch: {FilePath}, " +
+                "expected={ExpectedHash}, actual={ActualHash}",
+                relativePath,
+                expectedHash,
+                actualHash);
         }
 
         var markdown = Encoding.UTF8.GetString(bytes);

@@ -3,12 +3,14 @@ using GesDelta.Core.Models;
 using GesDelta.Storage;
 using GesDelta.Tools;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace GesDelta.Orchestrator;
 
 public sealed class DescriptionReader(
     GesDeltaDbContext db,
-    DescriptionFileStore files)
+    DescriptionFileStore files,
+    ILogger<DescriptionReader>? logger = null)
 {
     public async Task<DescriptionReadResult> ReadAsync(
         long topicId,
@@ -46,7 +48,8 @@ public sealed class DescriptionReader(
         var description = await files.ReadAsync(
             version.FilePath,
             version.FileHash,
-            ct);
+            ct,
+            logger);
 
         if (description.Topic != topic.Name)
         {

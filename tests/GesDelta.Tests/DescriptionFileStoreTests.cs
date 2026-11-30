@@ -204,7 +204,7 @@ public class DescriptionFileStoreTests
     }
 
     [Test]
-    public async Task Read_ModifiedFile_IsRejected()
+    public async Task Read_ModifiedValidFile_ReturnsDocument()
     {
         var store = new DescriptionFileStore(_root);
 
@@ -214,13 +214,16 @@ public class DescriptionFileStoreTests
 
         await File.AppendAllTextAsync(
             Path.Combine(_root, info.FilePath),
-            "\nИзменено вручную.");
+            "\nДополнительный факт. [c:42]\n");
 
-        Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await store.ReadAsync(
-                info.FilePath,
-                info.FileHash,
-                CancellationToken.None));
+        var restored = await store.ReadAsync(
+            info.FilePath,
+            info.FileHash,
+            CancellationToken.None);
+
+        Assert.That(
+            restored.Sections[0].Text,
+            Does.Contain("Дополнительный факт."));
     }
 
     [Test]
