@@ -1,6 +1,8 @@
 ﻿using System.Security.Cryptography;
 using GesDelta.Core.Models;
 using GesDelta.Tools;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
 
 namespace GesDelta.Tests;
 
@@ -248,5 +250,48 @@ public class DescriptionFileStoreTests
                 "missing.md",
                 "hash",
                 CancellationToken.None));
+    }
+    
+    [Test]
+    public async Task Read_HashMismatch_LogsWarning()
+    {
+        var store = new DescriptionFileStore(_root);
+        var logger = Substitute.For<ILogger>();
+    
+        var info = await store.WriteAsync(
+            7, 1, CreateDocument(),
+            CancellationToken.None);
+    
+        await File.AppendAllTextAsync(
+            Path.Combine(_root, info.FilePath),
+            "\nДополнительный факт. [c:42]\n");
+    
+        var document = await store.ReadAsync(
+            info.FilePath,
+            info.FileHash,
+            CancellationToken.None,
+            logger);
+    
+        var warnings = logger.ReceivedCalls()
+            .Where(call =>
+                call.GetMethodInfo().Name == "Log")
+            .Where(call =>
+                Equals(
+                    call.GetArguments()[0],
+                    LogLevel.Warning))
+            .ToArray();
+    
+        Assert.Multiple(() =>
+        {
+            Assert.That(warnings, Has.Length.EqualTo(1));
+    
+            Assert.That(
+                warnings.Single().GetArguments()[2]?.ToString(),
+                Does.Contain("Description hash mismatch"));
+    
+            Assert.That(
+                document.Sections[0].Text,
+                Does.Contain("Дополнительный факт."));
+        });
     }
 }

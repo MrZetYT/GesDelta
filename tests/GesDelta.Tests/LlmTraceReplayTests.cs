@@ -75,10 +75,7 @@ public class LlmTraceReplayTests
     private static LlmTraceReplay CreateReplay() =>
         new(
             CreateCritic(),
-            raw => raw
-                .Replace("```json", "")
-                .Replace("```", "")
-                .Trim());
+            LlmResponseCleaner.CleanJson);
 
     [Test]
     public void Offline_ValidTrace_IsAccepted()
