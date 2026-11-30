@@ -1,4 +1,4 @@
-﻿<!-- version: 2 -->
+﻿<!-- version: 3 -->
 
 # Role
 
@@ -29,6 +29,13 @@ The user message contains a JSON object with the analysis input.
 - Each new claim must have a unique local reference: c1, c2, c3, etc.
 - Each claim must express one fact supported by its quote.
 - quote must be an exact quotation from the supplied text.
+- Each quote must be a single contiguous substring of the supplied text.
+- Never shorten a quote using ellipses (... or …).
+- Never omit words or combine non-contiguous fragments within a quote.
+- If supporting evidence is located in different parts of the text,
+  split the information into separate claims with separate quotes.
+- Every factual statement in operation content must be supported
+  by the corresponding claim and its quote.
 - Preserve the original language and wording in quote.
 - quoteRu must be a faithful Russian translation of quote.
 - If the original quotation is Russian, copy it into quoteRu.

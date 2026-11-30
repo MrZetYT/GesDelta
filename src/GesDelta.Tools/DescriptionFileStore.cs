@@ -70,6 +70,56 @@ public sealed class DescriptionFileStore
         return new DescriptionFileInfo(
             relativePath, hash);
     }
+    
+    public async Task<DescriptionDocument> ReadAsync(
+        string relativePath,
+        string expectedHash,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedHash);
+
+        if (Path.IsPathRooted(relativePath))
+        {
+            throw new ArgumentException(
+                "Description path must be relative.",
+                nameof(relativePath));
+        }
+
+        var fullPath = Path.GetFullPath(
+            Path.Combine(_rootDirectory, relativePath));
+
+        var relative = Path.GetRelativePath(
+            _rootDirectory, fullPath);
+
+        if (relative == ".." ||
+            relative.StartsWith(
+                ".." + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal) ||
+            Path.IsPathRooted(relative))
+        {
+            throw new InvalidOperationException(
+                "Description path is outside the storage directory.");
+        }
+
+        var bytes = await File.ReadAllBytesAsync(fullPath, ct);
+
+        var actualHash = Convert.ToHexStringLower(
+            SHA256.HashData(bytes));
+
+        if (!string.Equals(
+                actualHash,
+                expectedHash,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Description hash mismatch: {relativePath}");
+        }
+
+        var markdown = Encoding.UTF8.GetString(bytes);
+
+        return DescriptionMarkdown.Parse(markdown);
+    }
 }
 
 public sealed record DescriptionFileInfo(

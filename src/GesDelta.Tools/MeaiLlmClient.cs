@@ -14,6 +14,7 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
     private readonly IChatClient? _chatClient;
     private readonly string _model;
     private readonly bool _structuredOutput;
+    private readonly bool? _reasoningEnabled;
     private readonly int[] _networkPausesSec;
     private readonly int[] _rateLimitPausesSec;
     private readonly TimeProvider _timeProvider;
@@ -39,6 +40,7 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
         _chatClient = chatClient;
         _model = modelOptions.Model;
         _structuredOutput = modelOptions.StructuredOutput;
+        _reasoningEnabled = modelOptions.ReasoningEnabled;
 
         _networkPausesSec =
             orchestrationOptions.NetworkPausesSec.ToArray();
@@ -159,6 +161,13 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
 
             ct.ThrowIfCancellationRequested();
             timeoutCts.Token.ThrowIfCancellationRequested();
+            
+            _logger.LogInformation(
+                "LLM usage: input={InputTokens}, " +
+                "output={OutputTokens}, reasoning={ReasoningTokens}",
+                response.Usage?.InputTokenCount,
+                response.Usage?.OutputTokenCount,
+                response.Usage?.ReasoningTokenCount);
 
             var result = ConvertResponse(response);
 
@@ -252,6 +261,25 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
             MaxOutputTokens =
                 request.Profile.MaxOutputTokens
         };
+        
+        if (_reasoningEnabled is bool reasoningEnabled)
+        {
+            options.RawRepresentationFactory = _ =>
+            {
+                var rawOptions = new OpenAI.Chat.ChatCompletionOptions();
+
+#pragma warning disable SCME0001
+                rawOptions.Patch.Set(
+                    "$.reasoning"u8,
+                    BinaryData.FromString(
+                        reasoningEnabled
+                            ? """{"enabled":true}"""
+                            : """{"enabled":false}"""));
+#pragma warning restore SCME0001
+
+                return rawOptions;
+            };
+        }
 
         if (!string.IsNullOrWhiteSpace(request.JsonSchema))
         {
@@ -293,10 +321,12 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
 
         var tokens = GetTokensUsed(response);
 
-        var text = response.Text;
-        
         var rawResponse = response.Text;
         var finishReason = response.FinishReason?.ToString();
+
+        var text = string.IsNullOrWhiteSpace(rawResponse)
+            ? rawResponse
+            : LlmResponseCleaner.CleanJson(rawResponse);
 
         if (response.FinishReason == ChatFinishReason.Length)
         {

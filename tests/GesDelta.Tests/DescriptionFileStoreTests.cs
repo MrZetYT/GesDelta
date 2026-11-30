@@ -181,4 +181,69 @@ public class DescriptionFileStoreTests
                 _root, "*", SearchOption.AllDirectories),
             Is.Empty);
     }
+    
+    [Test]
+    public async Task Read_RestoresWrittenDocument()
+    {
+        var store = new DescriptionFileStore(_root);
+        var original = CreateDocument();
+
+        var info = await store.WriteAsync(
+            7, 1, original, CancellationToken.None);
+
+        var restored = await store.ReadAsync(
+            info.FilePath,
+            info.FileHash,
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored.Topic, Is.EqualTo(original.Topic));
+            Assert.That(restored.Sections, Is.EqualTo(original.Sections));
+        });
+    }
+
+    [Test]
+    public async Task Read_ModifiedFile_IsRejected()
+    {
+        var store = new DescriptionFileStore(_root);
+
+        var info = await store.WriteAsync(
+            7, 1, CreateDocument(),
+            CancellationToken.None);
+
+        await File.AppendAllTextAsync(
+            Path.Combine(_root, info.FilePath),
+            "\nИзменено вручную.");
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await store.ReadAsync(
+                info.FilePath,
+                info.FileHash,
+                CancellationToken.None));
+    }
+
+    [Test]
+    public void Read_PathOutsideRoot_IsRejected()
+    {
+        var store = new DescriptionFileStore(_root);
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await store.ReadAsync(
+                "../outside.md",
+                "hash",
+                CancellationToken.None));
+    }
+
+    [Test]
+    public void Read_MissingFile_IsRejected()
+    {
+        var store = new DescriptionFileStore(_root);
+
+        Assert.ThrowsAsync<FileNotFoundException>(
+            async () => await store.ReadAsync(
+                "missing.md",
+                "hash",
+                CancellationToken.None));
+    }
 }

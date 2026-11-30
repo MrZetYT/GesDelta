@@ -124,7 +124,7 @@ public class LlmOptionsTests
 
             Assert.That(
                 options.Profiles.Analyzer.MaxOutputTokens,
-                Is.EqualTo(2000));
+                Is.EqualTo(4096));
 
             Assert.That(
                 options.Profiles.QaParse.Temperature,

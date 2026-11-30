@@ -9,4 +9,6 @@ public class LlmModelOptions
     public bool StructuredOutput { get; set; }
 
     public int? NumCtx { get; set; }
+    
+    public bool? ReasoningEnabled { get; set; }
 }

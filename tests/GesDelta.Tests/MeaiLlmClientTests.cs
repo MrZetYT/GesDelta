@@ -531,7 +531,7 @@ public class MeaiLlmClientTests
             CreateRequest(),
             CancellationToken.None);
 
-        Assert.That(result.Text, Is.EqualTo(raw));
+        Assert.That(result.Text, Is.EqualTo("""{"ok":true}"""));
     }
 
     [Test]

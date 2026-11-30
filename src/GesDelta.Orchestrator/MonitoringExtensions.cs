@@ -60,6 +60,7 @@ public static class MonitoringExtensions
         builder.Services.AddSingleton(TimeProvider.System);
         
         builder.Services.AddLlm(builder.Configuration);
+        builder.AddAnalysis();
 
         return builder;
     }

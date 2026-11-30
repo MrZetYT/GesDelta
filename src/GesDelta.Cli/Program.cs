@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using GesDelta.Core.Enums;
+using GesDelta.Tools;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -14,10 +16,13 @@ const string usage =
     "Usage:\n" +
     "  setup <path-to-json>\n" +
     "  collect <topicId>\n" +
-    "  detect <topicId>";
+    "  detect <topicId>\n" +
+    "  analyze <changeId>\n" +
+    "  doc <topicId>";
 
-if (args.Length < 2 ||
-    args[0] is not ("setup" or "collect" or "detect"))
+if (args.Length != 2 ||
+    args[0] is not (
+        "setup" or "collect" or "detect" or "analyze" or "doc"))
 {
     Console.WriteLine(usage);
     return 1;
@@ -27,13 +32,13 @@ var command = args[0];
 
 long topicId = 0;
 
-if (command is "collect" or "detect")
+if (command != "setup")
 {
     if (!long.TryParse(args[1], out topicId) ||
         topicId <= 0)
     {
         Console.Error.WriteLine(
-            $"Invalid topic id: '{args[1]}'");
+            $"Invalid identifier: '{args[1]}'");
 
         return 1;
     }
@@ -66,6 +71,73 @@ try
 
     // DbContext scoped, из корневого провайдера его получить нельзя
     using var scope = host.Services.CreateScope();
+    var traceStore = scope.ServiceProvider
+        .GetRequiredService<LlmTraceStore>();
+
+    try
+    {
+        var deleted = traceStore.DeleteExpired();
+
+        if (deleted > 0)
+        {
+            logger.LogInformation(
+                "Deleted {Count} expired LLM traces",
+                deleted);
+        }
+    }
+    catch (Exception ex)
+        when (ex is IOException or UnauthorizedAccessException)
+    {
+        logger.LogWarning(
+            "Unable to clean expired LLM traces.");
+    }
+
+    if (command == "analyze")
+    {
+        var analysis = scope.ServiceProvider
+            .GetRequiredService<SingleChangeAnalyzer>();
+
+        var result = await analysis.AnalyzeAsync(
+            topicId, cts.Token);
+
+        Console.WriteLine($"Run: {result.RunId}");
+        Console.WriteLine($"Change: {result.ChangeId}");
+        Console.WriteLine($"Status: {result.Status}");
+
+        if (result.VersionNo is int version)
+        {
+            Console.WriteLine($"Description version: {version}");
+        }
+
+        if (result.Error is not null)
+        {
+            Console.Error.WriteLine(result.Error);
+        }
+
+        return result.Error is null ? 0 : 1;
+    }
+
+    if (command == "doc")
+    {
+        var reader = scope.ServiceProvider
+            .GetRequiredService<DescriptionReader>();
+
+        var result = await reader.ReadAsync(
+            topicId, cts.Token);
+
+        if (result.Version is null)
+        {
+            Console.WriteLine(
+                "Описание появится после первого успешного анализа.");
+
+            return 0;
+        }
+
+        Console.WriteLine(
+            DescriptionMarkdown.Render(result.Document));
+
+        return 0;
+    }
     var service = scope.ServiceProvider.GetRequiredService<IMonitoringService>();
 
     if (command == "setup")
@@ -99,6 +171,15 @@ catch (Exception ex) when (ex is FormatException or ArgumentException or IOExcep
 catch (DbUpdateException ex)
 {
     Console.Error.WriteLine($"Database error: {ex.Message}");
+    return 1;
+}
+catch (Exception ex) when (
+    ex is FormatException or
+        ArgumentException or
+        IOException or
+        InvalidOperationException)
+{
+    Console.Error.WriteLine(ex.Message);
     return 1;
 }
 finally
