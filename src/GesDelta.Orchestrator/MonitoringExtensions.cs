@@ -52,6 +52,11 @@ public static class MonitoringExtensions
         builder.Services.AddScoped<Collector>();
         builder.Services.AddScoped<IMonitoringService, MonitoringService>();
         builder.Services.AddScoped<CollectRunner>();
+        builder.Services.AddScoped<RunLifecycle>();
+        builder.Services.AddOptions<RunOptions>()
+            .Bind(builder.Configuration.GetSection("Orchestration:Run"))
+            .Validate(o => o.TimeoutMin > 0, "Run timeout must be positive.")
+            .ValidateOnStart();
         builder.Services.AddScoped<ITextDiffer, DiffPlexTextDiffer>();
         builder.Services.AddSingleton<ITextSimilarity, TextSimilarity>();
         builder.Services.AddScoped<ISignificanceJudge, SignificanceJudge>();

@@ -64,7 +64,8 @@ public class CollectRunnerTests : DbTestBase
 
     private async Task<CollectReport> CollectAsync(
         long topicId,
-        int maxNewMaterials = 100)
+        int maxNewMaterials = 100,
+        RunContext? context = null)
     {
         using var http = new HttpClient(new RoutingHandler(Route));
 
@@ -104,10 +105,11 @@ public class CollectRunnerTests : DbTestBase
             new Parser(),
             detector,
             sourceOptions,
-            TimeProvider.System);
+            new RunLifecycle(db, TimeProvider.System));
 
-        return await runner.CollectAsync(
-            topicId, CancellationToken.None);
+        return context is null
+            ? await runner.CollectAsync(topicId, CancellationToken.None)
+            : await runner.CollectIntoRunAsync(context, CancellationToken.None);
     }
 
     private async Task<int> CountMaterialsAsync(long topicId)
@@ -120,6 +122,44 @@ public class CollectRunnerTests : DbTestBase
     {
         await using var db = NewDb();
         return await db.Snapshots.CountAsync(s => s.Material!.Source!.TopicId == topicId);
+    }
+
+    [Test]
+    public async Task CollectIntoRun_UsesExistingRunAndBudget_WithoutClosingRun()
+    {
+        var topicId = await SeedTopicAsync(Habr(), Arxiv());
+        long runId;
+        await using (var db = NewDb())
+        {
+            runId = (await new RunLifecycle(db, TimeProvider.System)
+                .TryStartAsync(topicId, RunTrigger.Scheduled, CancellationToken.None))!.Value;
+        }
+
+        var context = new RunContext(runId, topicId, RunTrigger.Scheduled, 2);
+        var report = await CollectAsync(topicId, context: context);
+
+        await using var check = NewDb();
+        var runs = await check.Runs.AsNoTracking()
+            .Where(r => r.TopicId == topicId).ToListAsync();
+        var changeIds = await check.Changes.AsNoTracking()
+            .Where(c => c.RunId == runId && c.Status == ChangeStatus.Pending)
+            .OrderBy(c => c.Id).Select(c => c.Id).ToListAsync();
+        var queue = new List<long>();
+        while (context.TryDequeueChange(out var changeId))
+            queue.Add(changeId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(report.RunId, Is.EqualTo(runId));
+            Assert.That(runs, Has.Count.EqualTo(1));
+            Assert.That(runs[0].Status, Is.EqualTo(RunStatus.Running));
+            Assert.That(runs[0].FinishedAt, Is.Null);
+            Assert.That(changeIds, Has.Count.EqualTo(2));
+            Assert.That(queue, Is.EqualTo(changeIds));
+            Assert.That(context.NewBudget.IsExhausted, Is.True);
+            Assert.That(context.Stats.New, Is.EqualTo(2));
+            Assert.That(context.Stats.OverBudget, Is.GreaterThan(0));
+        });
     }
 
     [Test]
