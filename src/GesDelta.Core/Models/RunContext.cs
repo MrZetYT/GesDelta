@@ -27,6 +27,11 @@ public sealed class RunContext
     public int TokensUsed { get; private set; }
     public int ExpectedVersionNo { get; private set; }
     public int QueueCount => _queue.Count;
+    public event Action<RunProgress>? Progress;
+
+    public void ReportProgress(RunStage stage, string message,
+        long? changeId = null, int? attempt = null) =>
+        Progress?.Invoke(new RunProgress(RunId, TopicId, stage, message, changeId, attempt));
     public DescriptionDocument Description => _description
         ?? throw new InvalidOperationException("Description has not been initialized.");
     public IReadOnlyList<DescriptionWriteResult> AcceptedResults => _accepted.AsReadOnly();

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace GesDelta.Orchestrator;
 
+// False means stop processing the queue, leaving the current Change Pending.
 public sealed class ChangeProcessor(
     GesDeltaDbContext db,
     IAnalyzer analyzer,
@@ -46,9 +47,11 @@ public sealed class ChangeProcessor(
             if (options.Value.MaxTokensPerRun is int limit && context.TokensUsed >= limit)
             {
                 logger.LogWarning("Run {RunId} reached its token budget", context.RunId);
+                context.ReportProgress(RunStage.Analyzing, "Token budget reached; remaining changes stay Pending.", changeId);
                 return false;
             }
 
+            context.ReportProgress(RunStage.Analyzing, $"Change {changeId}: attempt {number}/3.", changeId, number);
             context.Stats.AnalyzerCalls++;
             var timer = Stopwatch.StartNew();
             var attempt = await analyzer.AnalyzeAsync(request, ct);
@@ -76,7 +79,12 @@ public sealed class ChangeProcessor(
             }
 
             if (verdict is null)
+            {
+                context.ReportProgress(RunStage.Analyzing, "Model unavailable; remaining changes stay Pending.", changeId, number);
                 return false;
+            }
+            context.ReportProgress(RunStage.Reviewing,
+                verdict.Ok ? "Critic accepted the response." : "Critic rejected the response.", changeId, number);
             if (verdict.Ok)
             {
                 var result = await writer.ApplyAsync(context.TopicId, change, context.Description, attempt, verdict, ct);

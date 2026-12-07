@@ -3,11 +3,102 @@ using GesDelta.Core.Enums;
 using GesDelta.Core.Interfaces;
 using GesDelta.Core.Models;
 using GesDelta.Storage;
+using GesDelta.Core.Options;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace GesDelta.Orchestrator;
 
-public class MonitoringService(GesDeltaDbContext db, CollectRunner collect) : IMonitoringService
+public class MonitoringService(
+    GesDeltaDbContext db,
+    CollectRunner collect,
+    IServiceScopeFactory scopeFactory,
+    ILogger<MonitoringService>? logger = null) : IMonitoringService
 {
+    public event Action<RunProgress>? Progress;
+
+    public Task<RunResult> RunNowAsync(long topicId, CancellationToken ct) =>
+        RunAsync(topicId, RunTrigger.Manual, ct);
+
+    // Scheduled and CatchUp calls can reuse this entry point at stage 6.
+    internal async Task<RunResult> RunAsync(long topicId, RunTrigger trigger, CancellationToken ct)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var lifecycle = services.GetRequiredService<RunLifecycle>();
+        var limit = services.GetRequiredService<IOptions<SourcesOptions>>().Value.MaxNewMaterialsPerRun;
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        // Resolve dependencies before acquiring the database lock.
+        var pipeline = services.GetRequiredService<IRunPipeline>();
+        var runId = await lifecycle.TryStartAsync(topicId, trigger, ct)
+            ?? throw new InvalidOperationException("The topic already has an active Run.");
+        var context = new RunContext(runId, topicId, trigger, limit);
+        context.Progress += PublishProgress;
+        try
+        {
+            context.ReportProgress(RunStage.Started, $"Monitoring started ({trigger}).");
+            var result = await pipeline.ExecuteAsync(context, ct);
+            context.ReportProgress(RunStage.Finished, $"Run finished: {result.Status}.");
+            return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            context.ReportProgress(RunStage.Interrupted, "Run interrupted.");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Covers errors outside the pipeline's own guarded execution.
+            logger?.LogError(ex, "Run {RunId} failed outside the pipeline", runId);
+            await lifecycle.TryFailAsync(context, "pipeline_failed");
+            context.ReportProgress(RunStage.Finished, "Run failed.");
+            return new RunResult(runId, RunStatus.Failed, context.Stats, context.TokensUsed,
+                Error: "pipeline_failed");
+        }
+        finally
+        {
+            context.Progress -= PublishProgress;
+        }
+    }
+
+    public async Task<MonitoringStatus> GetStatusAsync(long topicId, CancellationToken ct)
+    {
+        var topic = await db.Topics.AsNoTracking().SingleOrDefaultAsync(t => t.Id == topicId, ct)
+            ?? throw new ArgumentException($"Topic {topicId} not found", nameof(topicId));
+        var last = await db.Runs.AsNoTracking().Where(r => r.TopicId == topicId)
+            .OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id)
+            .Select(r => new RunSummary(r.Id, r.Trigger, r.Status, r.StartedAt, r.FinishedAt,
+                r.TokensUsed, r.Stats, r.Error)).FirstOrDefaultAsync(ct);
+        var active = await db.Runs.AsNoTracking()
+            .Where(r => r.TopicId == topicId && r.Status == RunStatus.Running)
+            .Select(r => (long?)r.Id).SingleOrDefaultAsync(ct);
+        var version = await db.DocumentVersions.AsNoTracking()
+            .Where(v => v.Document!.TopicId == topicId && v.Document.Kind == DocumentKind.Description)
+            .MaxAsync(v => (int?)v.VersionNo, ct);
+        var pending = await db.Changes.CountAsync(c => c.Status == ChangeStatus.Pending &&
+            c.Material!.Source!.TopicId == topicId, ct);
+        return new MonitoringStatus(topic.Id, topic.Name, topic.Enabled, topic.CheckInterval,
+            active, last, version, pending);
+    }
+
+    private void PublishProgress(RunProgress progress)
+    {
+        var handlers = Progress;
+        if (handlers is null)
+            return;
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            try { ((Action<RunProgress>)handler)(progress); }
+            catch (Exception ex)
+            {
+                // Presentation failures must not interrupt monitoring.
+                logger?.LogWarning(ex, "Progress subscriber failed for Run {RunId}", progress.RunId);
+            }
+        }
+    }
+
     public async Task<long> StartMonitoringAsync(StartMonitoringRequest request, CancellationToken ct)
     {
         Validate(request);

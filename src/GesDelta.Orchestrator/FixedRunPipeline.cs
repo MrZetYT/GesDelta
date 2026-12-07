@@ -33,17 +33,21 @@ public sealed class FixedRunPipeline(
         var stagedStats = false;
         try
         {
+            context.ReportProgress(RunStage.LoadingDescription, "Loading current description.");
             var current = await reader.ReadAsync(context.TopicId, token);
             context.InitializeDescription(current.Document, current.VersionNo);
             error = "pipeline_failed";
+            context.ReportProgress(RunStage.LoadingPending, "Loading pending changes.");
             var pending = await db.Changes.AsNoTracking()
                 .Where(c => c.Status == ChangeStatus.Pending && c.Material!.Source!.TopicId == context.TopicId)
                 .OrderBy(c => c.Id).Select(c => c.Id).ToListAsync(token);
             foreach (var id in pending)
                 context.EnqueueChange(id);
 
+            context.ReportProgress(RunStage.LoadingPending, $"Pending changes: {pending.Count}.");
             var report = await collector.CollectIntoRunAsync(context, token);
-            
+            // Detector has persisted its work. Discard tracked Pending entities
+            // before analysis uses ExecuteUpdate for terminal Change statuses.
             db.ChangeTracker.Clear();
             if (context.QueueCount == 0)
             {
@@ -75,6 +79,7 @@ public sealed class FixedRunPipeline(
             context.Stats.Skipped += context.Stats.ConfirmOnly;
             stagedStats = true;
             error = "description_commit_failed";
+            context.ReportProgress(RunStage.Committing, $"Committing {context.AcceptedResults.Count} accepted changes.");
             var version = await committer.CommitAsync(context.RunId, context.ExpectedVersionNo,
                 context.AcceptedResults, context.Stats.ToJson(), context.TokensUsed, token,
                 markFailedOnError: false);
@@ -82,6 +87,7 @@ public sealed class FixedRunPipeline(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+            // Application shutdown: leave Running for startup recovery (07, section 4).
             db.ChangeTracker.Clear();
             throw;
         }

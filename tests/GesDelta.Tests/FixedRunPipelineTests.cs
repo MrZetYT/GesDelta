@@ -215,7 +215,24 @@ public class FixedRunPipelineTests : DbTestBase
         Assert.That(stats.RootElement.GetProperty("pending").GetInt32(), Is.EqualTo(1));
         Assert.That(await db.Claims.CountAsync(c => c.TopicId == topic), Is.Zero);
         Assert.That(await db.DocumentVersions.CountAsync(v => v.RunId == run.Id), Is.Zero);
-        Assert.That(await db.Changes.Where(c => c.RunId == run.Id).Select(c => c.Status).SingleAsync(), Is.EqualTo(ChangeStatus.Pending));
+        var pending = await db.Changes.AsNoTracking().SingleAsync(c => c.RunId == run.Id);
+        Assert.That(pending.Status, Is.EqualTo(ChangeStatus.Pending));
+        Assert.That(run.FinishedAt, Is.Not.Null);
+
+        File.Delete(Path.Combine(parent, "description"));
+        var retry = await ExecuteAsync(topic, new FakeLlmClient(NewSection()), FetchResult.Success([Item("a")]));
+        Assert.That(retry.Status, Is.EqualTo(RunStatus.Succeeded), retry.Error);
+        Assert.That(retry.VersionNo, Is.EqualTo(1));
+        Assert.That(retry.Stats.Pending, Is.Zero);
+        Assert.That(retry.Stats.New, Is.Zero);
+        Assert.That(retry.Stats.Done, Is.EqualTo(1));
+        await using var verify = NewDb();
+        var restored = await verify.Changes.SingleAsync(c => c.Id == pending.Id);
+        Assert.That(restored.Status, Is.EqualTo(ChangeStatus.Done));
+        Assert.That(restored.RunId, Is.EqualTo(result.RunId), "Keep the original detection RunId.");
+        Assert.That(restored.DoneAt, Is.Not.Null);
+        Assert.That(await verify.DocumentVersions.CountAsync(v => v.RunId == retry.RunId), Is.EqualTo(1));
+        Assert.That(await verify.Runs.Where(r => r.Id == result.RunId).Select(r => r.Status).SingleAsync(), Is.EqualTo(RunStatus.Failed));
     }
 
     private sealed class ManualDeadline : TimeProvider

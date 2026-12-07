@@ -17,6 +17,7 @@ public class CollectRunner(
     IOptions<SourcesOptions> options,
     RunLifecycle lifecycle)
 {
+    // Diagnostic entry point used by the existing collect/detect commands.
     public async Task<CollectReport> CollectAsync(
         long topicId, CancellationToken ct)
     {
@@ -49,6 +50,7 @@ public class CollectRunner(
         }
     }
 
+    // Pipeline entry point: never creates or closes a Run.
     public async Task<CollectReport> CollectIntoRunAsync(
         RunContext context, CancellationToken ct)
     {
@@ -70,12 +72,17 @@ public class CollectRunner(
 
         foreach (var source in sources)
         {
-            var (report, candidates) = await CollectSourceAsync(source, ct);
+            context.ReportProgress(RunStage.Collecting, $"Collecting {source.Name}.");
+            var (report, candidates) = await CollectSourceAsync(source, context, ct);
+            context.ReportProgress(RunStage.Collecting, report.FetchOk
+                ? $"{source.Name}: {report.Fetched} fetched, {report.ParseFailed} parse errors."
+                : $"{source.Name}: failed ({report.FailureReason}).");
             reports.Add(source.Id, report);
             groups.Add(candidates);
             context.Stats.RecordSource(report);
         }
 
+        context.ReportProgress(RunStage.Detecting, "Detecting changes.");
         foreach (var candidate in RoundRobin.Interleave(groups))
         {
             ct.ThrowIfCancellationRequested();
@@ -95,6 +102,8 @@ public class CollectRunner(
             context.Stats.RecordDetection(result.Verdict);
             if (result.ChangeId is long changeId)
                 context.EnqueueChange(changeId);
+            context.ReportProgress(RunStage.Detecting,
+                $"{reports[candidate.SourceId].SourceName}: {result.Verdict}.", result.ChangeId);
         }
 
         return new CollectReport(context.RunId,
@@ -109,6 +118,7 @@ public class CollectRunner(
         List<DetectionCandidate> Candidates)>
         CollectSourceAsync(
             Source source,
+            RunContext context,
             CancellationToken ct)
     {
         var fetch = await collector.CollectAsync(source, ct);
@@ -128,6 +138,7 @@ public class CollectRunner(
                 []);
         }
 
+        context.ReportProgress(RunStage.Parsing, $"Parsing {source.Name}: {fetch.Items.Count} items.");
         var candidates = new List<DetectionCandidate>();
         var parseFailed = 0;
 

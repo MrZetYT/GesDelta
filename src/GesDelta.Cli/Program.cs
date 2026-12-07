@@ -18,11 +18,13 @@ const string usage =
     "  collect <topicId>\n" +
     "  detect <topicId>\n" +
     "  analyze <changeId>\n" +
-    "  doc <topicId>";
+    "  doc <topicId>\n" +
+    "  run <topicId>\n" +
+    "  status <topicId>";
 
 if (args.Length != 2 ||
     args[0] is not (
-        "setup" or "collect" or "detect" or "analyze" or "doc"))
+        "setup" or "collect" or "detect" or "analyze" or "doc" or "run" or "status"))
 {
     Console.WriteLine(usage);
     return 1;
@@ -152,6 +154,48 @@ try
         return 0;
     }
 
+    if (command == "run")
+    {
+        void OnProgress(RunProgress progress) => Console.WriteLine(
+            $"[Run {progress.RunId}] [{progress.Stage}] {progress.Message}");
+        service.Progress += OnProgress;
+        try
+        {
+            var result = await service.RunNowAsync(topicId, cts.Token);
+            Console.WriteLine($"Run {result.RunId}: {result.Status}");
+            Console.WriteLine($"Tokens: {result.TokensUsed}");
+            if (result.VersionNo is int version)
+                Console.WriteLine($"Description version: {version}");
+            Console.WriteLine(result.Stats.ToJson());
+            if (result.Error is not null)
+                Console.Error.WriteLine(result.Error);
+            return result.Status == RunStatus.Failed ? 1 : 0;
+        }
+        finally { service.Progress -= OnProgress; }
+    }
+
+    if (command == "status")
+    {
+        var status = await service.GetStatusAsync(topicId, cts.Token);
+        Console.WriteLine($"Topic {status.TopicId}: {status.TopicName}");
+        Console.WriteLine($"Enabled: {status.Enabled}; interval: {status.CheckInterval}");
+        Console.WriteLine(status.IsRunning ? $"Running: {status.ActiveRunId}" : "Idle");
+        Console.WriteLine($"Description version: {status.DescriptionVersionNo?.ToString() ?? "none"}");
+        Console.WriteLine($"Pending changes: {status.PendingChanges}");
+        if (status.LastRun is { } last)
+        {
+            Console.WriteLine($"Last run: {last.RunId} ({last.Trigger}, {last.Status})");
+            Console.WriteLine($"Started (UTC): {last.StartedAt:O}");
+            Console.WriteLine($"Finished (UTC): {last.FinishedAt?.ToString("O") ?? "not finished"}");
+            Console.WriteLine($"Tokens: {last.TokensUsed}");
+            Console.WriteLine(last.StatsJson);
+            if (last.Error is not null)
+                Console.WriteLine($"Error: {last.Error}");
+        }
+        else Console.WriteLine("No runs yet.");
+        return 0;
+    }
+
     var report = await service.CollectAsync(topicId, cts.Token);
 
     logger.LogInformation("Collect finished, run = {RunId}", report.RunId);
@@ -161,11 +205,6 @@ try
 catch (OperationCanceledException)
 {
     Console.Error.WriteLine("Отменено.");
-    return 1;
-}
-catch (Exception ex) when (ex is FormatException or ArgumentException or IOException)
-{
-    Console.Error.WriteLine(ex.Message);
     return 1;
 }
 catch (DbUpdateException ex)

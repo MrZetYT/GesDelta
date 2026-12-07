@@ -30,8 +30,40 @@ public class MonitoringServiceTests : DbTestBase
     private async Task<long> StartAsync(StartMonitoringRequest request)
     {
         await using var db = NewDb();
-        return await new MonitoringService(db, null!)
+        return await new MonitoringService(db, null!, null!)
             .StartMonitoringAsync(request, CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Status_BeforeFirstRun_ReturnsIdleWithoutVersion()
+    {
+        var id = await StartAsync(Request());
+        await using var db = NewDb();
+        var status = await new MonitoringService(db, null!, null!)
+            .GetStatusAsync(id, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(status.TopicId, Is.EqualTo(id));
+            Assert.That(status.Enabled, Is.True);
+            Assert.That(status.IsRunning, Is.False);
+            Assert.That(status.LastRun, Is.Null);
+            Assert.That(status.DescriptionVersionNo, Is.Null);
+            Assert.That(status.PendingChanges, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Status_WithActiveRun_UsesPersistedState()
+    {
+        var id = await StartAsync(Request());
+        await using var db = NewDb();
+        var run = await new RunLifecycle(db, TimeProvider.System)
+            .TryStartAsync(id, RunTrigger.Manual, CancellationToken.None);
+        var status = await new MonitoringService(db, null!, null!)
+            .GetStatusAsync(id, CancellationToken.None);
+        Assert.That(status.IsRunning, Is.True);
+        Assert.That(status.ActiveRunId, Is.EqualTo(run));
+        Assert.That(status.LastRun!.Status, Is.EqualTo(RunStatus.Running));
     }
 
     [Test]
