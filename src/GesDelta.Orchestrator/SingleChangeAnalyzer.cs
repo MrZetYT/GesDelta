@@ -59,7 +59,8 @@ public sealed class SingleChangeAnalyzer(
 
         var current = await reader.ReadAsync(topicId, ct);
 
-        var existingClaims = await LoadExistingClaimsAsync(
+        var input = new ChangeAnalysisInput(db, significanceJudge);
+        var existingClaims = await input.LoadExistingClaimsAsync(
             topicId,
             current.Document,
             ct);
@@ -69,7 +70,7 @@ public sealed class SingleChangeAnalyzer(
 
         if (change.Kind == ChangeKind.Updated)
         {
-            text = GetAddedText(change);
+            text = input.GetAddedText(change);
             textIsFragment = true;
         }
 
@@ -261,70 +262,6 @@ public sealed class SingleChangeAnalyzer(
 
             throw;
         }
-    }
-
-    private async Task<IReadOnlyList<AnalyzerExistingClaim>>
-        LoadExistingClaimsAsync(
-            long topicId,
-            DescriptionDocument document,
-            CancellationToken ct)
-    {
-        var claims = await db.Claims
-            .AsNoTracking()
-            .Where(c => c.TopicId == topicId)
-            .ToListAsync(ct);
-
-        var sectionByClaim = new Dictionary<long, string>();
-
-        foreach (var section in document.Sections)
-        {
-            foreach (var id in ClaimMarkers.ExtractIds(section.Text))
-            {
-                sectionByClaim.TryAdd(id, section.SectionId);
-            }
-        }
-
-        var existingIds = claims
-            .Select(c => c.Id)
-            .ToHashSet();
-
-        if (sectionByClaim.Keys.Any(
-                id => !existingIds.Contains(id)))
-        {
-            throw new InvalidOperationException(
-                "Description contains an unknown Claim marker.");
-        }
-
-        return claims.Select(claim =>
-        {
-            if (!sectionByClaim.TryGetValue(
-                    claim.Id, out var sectionId))
-            {
-                throw new InvalidOperationException(
-                    $"Claim {claim.Id} is missing from Description.");
-            }
-
-            return new AnalyzerExistingClaim(
-                claim.Id,
-                sectionId,
-                claim.Text);
-        }).ToArray();
-    }
-
-    private string GetAddedText(Change change)
-    {
-        if (change.PrevSnapshot is null)
-        {
-            throw new InvalidOperationException(
-                "Updated Change has no previous Snapshot.");
-        }
-
-        var previous = change.PrevSnapshot.CleanText;
-        var current = change.NewSnapshot!.CleanText;
-
-        var result = significanceJudge.Evaluate(previous, current);
-
-        return string.Join("\n\n", result.AddedFragments);
     }
 
     private async Task WriteTraceAsync(

@@ -17,7 +17,8 @@ public sealed class DescriptionCommitter(
         IReadOnlyList<DescriptionWriteResult> results,
         string statsJson,
         int tokensUsed,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool markFailedOnError = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(runId);
         ArgumentOutOfRangeException.ThrowIfNegative(expectedVersionNo);
@@ -61,7 +62,8 @@ public sealed class DescriptionCommitter(
         {
             db.ChangeTracker.Clear();
 
-            await TryMarkFailedAsync(runId, tokensUsed);
+            if (markFailedOnError)
+                await TryMarkFailedAsync(runId, tokensUsed);
 
             throw;
         }

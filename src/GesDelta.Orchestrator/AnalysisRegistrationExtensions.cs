@@ -76,6 +76,8 @@ public static class AnalysisRegistrationExtensions
         builder.Services.AddScoped<DescriptionCommitter>();
         builder.Services.AddScoped<DescriptionReader>();
         builder.Services.AddScoped<SingleChangeAnalyzer>();
+        builder.Services.AddScoped<ChangeProcessor>();
+        builder.Services.AddScoped<IRunPipeline, FixedRunPipeline>();
 
         return builder;
     }
