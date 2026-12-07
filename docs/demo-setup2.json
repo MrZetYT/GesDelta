@@ -1,0 +1,18 @@
+﻿{
+  "topic": "большие языковые модели",
+  "checkIntervalDays": 7,
+  "sources": [
+    {
+      "name": "habr-llm",
+      "type": "Rss",
+      "url": "https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru",
+      "config": { "fullText": "never" }
+    },
+    {
+      "name": "arxiv-llm",
+      "type": "Arxiv",
+      "url": "https://export.arxiv.org/api/query",
+      "config": { "query": "llm", "maxItems": 10 }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{5A7C706A-5
 	ProjectSection(SolutionItems) = preProject
 		docs\NewFile1.txt = docs\NewFile1.txt
 		docs\demo-setup.json = docs\demo-setup.json
+		docs\demo-setup2.json = docs\demo-setup2.json
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "prompts", "prompts", "{CFCFF2F3-4F72-47F2-AA17-A729B6DE875C}"
