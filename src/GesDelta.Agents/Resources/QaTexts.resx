@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ChangesHeader" xml:space="preserve">
+    <value>Изменений: {0}. {1}</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>За период {0} – {1}</value>
+  </data>
+  <data name="SinceLastUpdate" xml:space="preserve">
+    <value>С последнего обновления описания ({0})</value>
+  </data>
+  <data name="ByTerms" xml:space="preserve">
+    <value>, по запросу: {0}</value>
+  </data>
+  <data name="ChangeItem" xml:space="preserve">
+    <value>{0}. {1} · {2} · {3}</value>
+  </data>
+  <data name="SourceLine" xml:space="preserve">
+    <value>   {0} — {1}</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>Новое</value>
+  </data>
+  <data name="Updated" xml:space="preserve">
+    <value>Обновлено</value>
+  </data>
+  <data name="MissingSummary" xml:space="preserve">
+    <value>Краткое описание отсутствует.</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>и ещё {0}, сузь период или тему</value>
+  </data>
+  <data name="LastCheck" xml:space="preserve">
+    <value>Последняя проверка {0}: изменений нет.</value>
+  </data>
+  <data name="EmptyPeriod" xml:space="preserve">
+    <value>За этот период изменений в данных нет.</value>
+  </data>
+  <data name="EmptySinceTerm" xml:space="preserve">
+    <value>С последнего обновления описания по «{0}» изменений нет.</value>
+  </data>
+  <data name="EmptySince" xml:space="preserve">
+    <value>С последнего обновления описания изменений нет.</value>
+  </data>
+  <data name="NeverUpdated" xml:space="preserve">
+    <value>Описание ещё не обновлялось, изменений в данных нет.</value>
+  </data>
+  <data name="First" xml:space="preserve">
+    <value>В наших данных впервые встретилось {0}: {1}.</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Опубликовано: {0}. {1}</value>
+  </data>
+  <data name="UnknownDate" xml:space="preserve">
+    <value>дата неизвестна</value>
+  </data>
+  <data name="FirstDisclaimer" xml:space="preserve">
+    <value>Это «в наших данных», не обязательно первое появление в мире.</value>
+  </data>
+  <data name="FirstNotFound" xml:space="preserve">
+    <value>Понятие «{0}» в наших данных не встречается.</value>
+  </data>
+  <data name="ChangelogHeader" xml:space="preserve">
+    <value>Обновление {0}</value>
+  </data>
+  <data name="ChangelogItem" xml:space="preserve">
+    <value>{0} · {1} · {2}, {3}</value>
+  </data>
+  <data name="ChangelogEmpty" xml:space="preserve">
+    <value>В журнале пока нет изменений.</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Не понял вопрос. Я отвечаю на вопросы двух видов: что изменилось (за период или с прошлого обновления), когда понятие впервые встретилось. Предыдущие вопросы я не помню, формулируй вопрос целиком.</value>
+  </data>
+  <data name="ExplainDeferred" xml:space="preserve">
+    <value>Ответы на вопросы «что такое» пока не реализованы. Можно спросить, что изменилось или когда понятие впервые встретилось в наших данных.</value>
+  </data>
+  <data name="ModelUnavailable" xml:space="preserve">
+    <value>Модель сейчас недоступна, попробуй позже. Кнопка «Что изменилось с прошлого запуска» работает без модели.</value>
+  </data>
+</root>
