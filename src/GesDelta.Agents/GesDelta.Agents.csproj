@@ -7,17 +7,19 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\GesDelta.Core\GesDelta.Core.csproj" />
-      <ProjectReference Include="..\GesDelta.Storage\GesDelta.Storage.csproj" />
+        <ProjectReference Include="..\GesDelta.Core\GesDelta.Core.csproj" />
+        <ProjectReference Include="..\GesDelta.Storage\GesDelta.Storage.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="AngleSharp" Version="1.10.5" />
+        <PackageReference Include="AngleSharp" Version="1.10.5" />
     </ItemGroup>
 
     <ItemGroup>
         <EmbeddedResource Include="prompts/analyzer.md"
                           LogicalName="GesDelta.Prompts.analyzer.md" />
+        <EmbeddedResource Include="prompts/qa_parse.md"
+                          LogicalName="GesDelta.Prompts.qa_parse.md" />
     </ItemGroup>
 
 </Project>

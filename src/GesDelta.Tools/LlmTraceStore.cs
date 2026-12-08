@@ -3,11 +3,12 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
 using GesDelta.Core.Models;
+using GesDelta.Core.Interfaces;
 using GesDelta.Core.Options;
 
 namespace GesDelta.Tools;
 
-public sealed class LlmTraceStore
+public sealed class LlmTraceStore : IQaTraceStore
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web)
@@ -168,6 +169,29 @@ public sealed class LlmTraceStore
         return trace;
     }
 
+    public async Task<string?> WriteQaAsync(QaTrace trace, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(trace);
+        ct.ThrowIfCancellationRequested();
+        if (!_enabled) return null;
+        var directory = Path.Combine(_directory, "qa");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{trace.QaId:N}.json");
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = File.Create(temporary))
+                await JsonSerializer.SerializeAsync(stream, trace, JsonOptions, ct);
+            ct.ThrowIfCancellationRequested();
+            File.Move(temporary, path, overwrite: true);
+            return path;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
     public int DeleteExpired()
     {
         if (!Directory.Exists(_directory))
@@ -186,8 +210,19 @@ public sealed class LlmTraceStore
         {
             var name = Path.GetFileName(directory);
 
-            // В MVP чистим только каталоги Run.
-            // QA-трассы появятся на этапе 5.
+            if (name == "qa")
+            {
+                foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
+                {
+                    if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out _) &&
+                        File.GetLastWriteTimeUtc(file) < cutoff)
+                    {
+                        File.Delete(file);
+                        deleted++;
+                    }
+                }
+                continue;
+            }
             if (!long.TryParse(
                     name,
                     NumberStyles.None,

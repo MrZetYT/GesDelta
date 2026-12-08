@@ -62,6 +62,10 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
             return Failure("all_models_unavailable");
 
         ValidateProfile(request.Profile);
+        var networkPauses = request.Profile.NetworkPausesSec?.ToArray() ?? _networkPausesSec;
+        var rateLimitPauses = request.Profile.RateLimitPausesSec?.ToArray() ?? _rateLimitPausesSec;
+        ValidateRetrySettings(networkPauses.Length, networkPauses, nameof(networkPauses));
+        ValidateRetrySettings(rateLimitPauses.Length, rateLimitPauses, nameof(rateLimitPauses));
 
         var networkRetries = 0;
         var rateLimitRetries = 0;
@@ -90,25 +94,25 @@ public sealed class MeaiLlmClient : ILlmClient, IDisposable
                 case "network":
                 case "server":
                     if (networkRetries >=
-                        _networkPausesSec.Length)
+                        networkPauses.Length)
                     {
                         return result;
                     }
 
                     pauseSec =
-                        _networkPausesSec[networkRetries++];
+                        networkPauses[networkRetries++];
 
                     break;
 
                 case "rate_limit":
                     if (rateLimitRetries >=
-                        _rateLimitPausesSec.Length)
+                        rateLimitPauses.Length)
                     {
                         return result;
                     }
 
                     pauseSec =
-                        _rateLimitPausesSec[rateLimitRetries++];
+                        rateLimitPauses[rateLimitRetries++];
 
                     break;
 

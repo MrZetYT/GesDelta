@@ -107,6 +107,23 @@ public class MeaiLlmClientTests
             new HttpRequestException("Test network error"));
     }
 
+    [TestCase(429)]
+    [TestCase(503)]
+    public async Task CompleteAsync_RequestProfileOverridesRetryCount(int status)
+    {
+        var chat = new ScriptedChatClient(HttpFailure(status), HttpFailure(status),
+            HttpFailure(status), HttpFailure(status), Success());
+        using var client = CreateClient(chat);
+        var request = CreateRequest();
+        request = request with { Profile = request.Profile with { NetworkPausesSec = [0], RateLimitPausesSec = [0] } };
+        var result = await client.CompleteAsync(request, CancellationToken.None);
+        Assert.That(result.Ok, Is.False);
+        Assert.That(chat.CallCount, Is.EqualTo(2));
+        var next = await client.CompleteAsync(CreateRequest(), CancellationToken.None);
+        Assert.That(next.Ok, Is.True);
+        Assert.That(chat.CallCount, Is.EqualTo(5));
+    }
+
     [Test]
     public async Task CompleteAsync_ReturnsSuccessfulResult()
     {

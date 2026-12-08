@@ -66,6 +66,7 @@ public static class MonitoringExtensions
         
         builder.Services.AddLlm(builder.Configuration);
         builder.AddAnalysis();
+        builder.AddQa();
 
         return builder;
     }
