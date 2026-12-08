@@ -36,6 +36,9 @@ public class QaReadRegistrationTests
         Assert.That(second.ServiceProvider.GetRequiredService<IQaQueries>(), Is.Not.SameAs(queries));
         Assert.That(first.ServiceProvider.GetRequiredService<QaAnswerFormatter>(),
             Is.SameAs(second.ServiceProvider.GetRequiredService<QaAnswerFormatter>()));
+        var agent = first.ServiceProvider.GetRequiredService<QaAgent>();
+        Assert.That(first.ServiceProvider.GetRequiredService<QaAgent>(), Is.SameAs(agent));
+        Assert.That(second.ServiceProvider.GetRequiredService<QaAgent>(), Is.Not.SameAs(agent));
         Assert.That(host.Services.GetRequiredService<IOptions<ChangelogOptions>>().Value.GroupsPerPage, Is.EqualTo(3));
     }
 }

@@ -39,6 +39,10 @@ public static class QaRegistrationExtensions
                 qa.Llm.ToProfile(llm.Profiles.QaParse), qa.MaxTerms,
                 sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<QaQuestionParser>>());
         });
+        builder.Services.AddScoped(sp => new QaAgent(
+            () => sp.GetRequiredService<IQaQuestionParser>(),
+            sp.GetRequiredService<IQaQueries>(), sp.GetRequiredService<QaAnswerFormatter>(),
+            sp.GetRequiredService<ILogger<QaAgent>>()));
         return builder;
     }
 }

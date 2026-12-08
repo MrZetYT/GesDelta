@@ -20,10 +20,14 @@ const string usage =
     "  analyze <changeId>\n" +
     "  doc <topicId>\n" +
     "  run <topicId>\n" +
-    "  status <topicId>";
+    "  status <topicId>\n" +
+    "  ask <topicId> \"<question>\"\n" +
+    "  changes <topicId> [--last | --before <UTC round-trip timestamp>]";
 
-if (args.Length != 2 ||
-    args[0] is not (
+var isQa = args.Length > 0 && args[0] is ("ask" or "changes");
+QaCliCommand? qaCommand = null;
+if (isQa ? !QaCliCommand.TryParse(args, out qaCommand) :
+    args.Length != 2 || args[0] is not (
         "setup" or "collect" or "detect" or "analyze" or "doc" or "run" or "status"))
 {
     Console.WriteLine(usage);
@@ -55,7 +59,8 @@ Console.CancelKeyPress += (_, e) =>
 
 var appSettings = new HostApplicationBuilderSettings
 {
-    Args = args,
+    // QA flags and question text are command arguments, not host configuration.
+    Args = isQa ? [] : args,
     ContentRootPath = AppContext.BaseDirectory,
 };
 
@@ -66,6 +71,15 @@ using var host = builder.Build();
 
 try
 {
+    // StartupHostedService migrates the database. Read-only CLI commands must
+    // not start it (nor the future scheduler) or perform trace cleanup.
+    if (qaCommand is not null)
+    {
+        await using var qaScope = host.Services.CreateAsyncScope();
+        return await qaCommand.ExecuteAsync(
+            qaScope.ServiceProvider.GetRequiredService<IMonitoringService>(), Console.Out, cts.Token);
+    }
+
     await host.StartAsync(cts.Token);
 
     var logger = host.Services.GetRequiredService<ILogger<Program>>();
@@ -207,6 +221,11 @@ catch (OperationCanceledException)
     Console.Error.WriteLine("Отменено.");
     return 1;
 }
+catch (Npgsql.NpgsqlException ex) when (isQa)
+{
+    Console.Error.WriteLine($"Database error: {ex.Message}");
+    return 1;
+}
 catch (DbUpdateException ex)
 {
     Console.Error.WriteLine($"Database error: {ex.Message}");
@@ -223,7 +242,7 @@ catch (Exception ex) when (
 }
 finally
 {
-    await host.StopAsync();
+    if (!isQa) await host.StopAsync();
 }
 
 static void PrintReport(

@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using GesDelta.Agents;
 using GesDelta.Core.Enums;
 using GesDelta.Core.Interfaces;
 using GesDelta.Core.Models;
@@ -81,6 +82,36 @@ public class MonitoringService(
             c.Material!.Source!.TopicId == topicId, ct);
         return new MonitoringStatus(topic.Id, topic.Name, topic.Enabled, topic.CheckInterval,
             active, last, version, pending);
+    }
+
+    public Task<QaAnswer> AskAsync(long topicId, string question, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        return ReadQaAsync(topicId, (agent, token) => agent.AskAsync(topicId, question, token), ct);
+    }
+
+    public Task<QaAnswer> GetChangesSinceLastRunAsync(long topicId, CancellationToken ct) =>
+        ReadQaAsync(topicId, (agent, token) => agent.GetChangesSinceLastRunAsync(topicId, token), ct);
+
+    public Task<QaChangelogAnswer> GetChangelogAsync(long topicId, DateTime? beforeUtc, CancellationToken ct)
+    {
+        if (beforeUtc is { Kind: not DateTimeKind.Utc })
+            throw new ArgumentException("Changelog cursor must be UTC.", nameof(beforeUtc));
+        return ReadQaAsync(topicId, (agent, token) => agent.GetChangelogAsync(topicId, beforeUtc, token), ct);
+    }
+
+    private async Task<T> ReadQaAsync<T>(long topicId, Func<QaAgent, CancellationToken, Task<T>> read,
+        CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(topicId);
+        ct.ThrowIfCancellationRequested();
+        // Independent DbContext per call, even when this facade is shared with a Run.
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var qaDb = services.GetRequiredService<GesDeltaDbContext>();
+        if (!await qaDb.Topics.AsNoTracking().AnyAsync(t => t.Id == topicId, ct))
+            throw new ArgumentException($"Topic {topicId} not found", nameof(topicId));
+        return await read(services.GetRequiredService<QaAgent>(), ct);
     }
 
     private void PublishProgress(RunProgress progress)
