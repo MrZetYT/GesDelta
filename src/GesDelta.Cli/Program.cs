@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using GesDelta.Cli;
 using GesDelta.Core.Interfaces;
 using GesDelta.Core.Models;
@@ -20,6 +20,7 @@ const string usage =
     "  analyze <changeId>\n" +
     "  doc <topicId>\n" +
     "  run <topicId>\n" +
+    "  watch <topicId>\n" +
     "  status <topicId>\n" +
     "  ask <topicId> \"<question>\"\n" +
     "  changes <topicId> [--last | --before <UTC round-trip timestamp>]";
@@ -28,7 +29,7 @@ var isQa = args.Length > 0 && args[0] is ("ask" or "changes");
 QaCliCommand? qaCommand = null;
 if (isQa ? !QaCliCommand.TryParse(args, out qaCommand) :
     args.Length != 2 || args[0] is not (
-        "setup" or "collect" or "detect" or "analyze" or "doc" or "run" or "status"))
+        "setup" or "collect" or "detect" or "analyze" or "doc" or "run" or "status" or "watch"))
 {
     Console.WriteLine(usage);
     return 1;
@@ -60,12 +61,17 @@ Console.CancelKeyPress += (_, e) =>
 var appSettings = new HostApplicationBuilderSettings
 {
     // QA flags and question text are command arguments, not host configuration.
-    Args = isQa ? [] : args,
+    Args = isQa || command == "watch" ? [] : args,
     ContentRootPath = AppContext.BaseDirectory,
 };
 
 var builder = Host.CreateApplicationBuilder(appSettings);
 builder.AddMonitoring();
+if (command == "watch")
+{
+    builder.AddScheduler(topicId, progress => Console.WriteLine(
+        $"[Run {progress.RunId}] [{progress.Stage}] {progress.Message}"));
+}
 
 using var host = builder.Build();
 
@@ -106,6 +112,16 @@ try
     {
         logger.LogWarning(
             "Unable to clean expired LLM traces.");
+    }
+
+    if (command == "watch")
+    {
+        Console.WriteLine($"Watching topic {topicId}. Press Ctrl+C to stop.");
+        var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, lifetime.ApplicationStopping);
+        try { await Task.Delay(Timeout.InfiniteTimeSpan, stop.Token); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        return 0;
     }
 
     if (command == "analyze")

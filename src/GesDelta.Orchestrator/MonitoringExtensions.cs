@@ -1,4 +1,4 @@
-﻿using GesDelta.Agents;
+using GesDelta.Agents;
 using GesDelta.Core.Interfaces;
 using GesDelta.Storage;
 using Microsoft.Extensions.Hosting;
@@ -50,7 +50,8 @@ public static class MonitoringExtensions
             builder.Configuration.GetSection("Analyzer"));
 
         builder.Services.AddScoped<Collector>();
-        builder.Services.AddScoped<IMonitoringService, MonitoringService>();
+        builder.Services.AddScoped<MonitoringService>();
+        builder.Services.AddScoped<IMonitoringService>(sp => sp.GetRequiredService<MonitoringService>());
         builder.Services.AddScoped<CollectRunner>();
         builder.Services.AddScoped<RunLifecycle>();
         builder.Services.AddOptions<RunOptions>()
