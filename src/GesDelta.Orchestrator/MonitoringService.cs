@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using GesDelta.Agents;
 using GesDelta.Core.Enums;
 using GesDelta.Core.Interfaces;
@@ -82,6 +82,17 @@ public class MonitoringService(
             c.Material!.Source!.TopicId == topicId, ct);
         return new MonitoringStatus(topic.Id, topic.Name, topic.Enabled, topic.CheckInterval,
             active, last, version, pending);
+    }
+
+    public async Task<DescriptionSnapshot> GetDescriptionAsync(long topicId, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(topicId);
+        ct.ThrowIfCancellationRequested();
+        // Like QA, Description is a read of committed data in an independent scope.
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<DescriptionReader>();
+        var result = await reader.ReadAsync(topicId, ct);
+        return new DescriptionSnapshot(result.Document, result.Version?.VersionNo);
     }
 
     public Task<QaAnswer> AskAsync(long topicId, string question, CancellationToken ct)

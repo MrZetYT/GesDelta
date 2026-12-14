@@ -63,6 +63,15 @@ public sealed class MonitoringSession(string[] args) : IMonitoringSession
             }
         }, ct);
 
+    public Task<DescriptionSnapshot> GetDescriptionAsync(CancellationToken ct) =>
+        WithFacadeAsync((service, token) => service.GetDescriptionAsync(TopicId, token), ct);
+
+    public Task<QaAnswer> AskAsync(string question, CancellationToken ct) =>
+        WithFacadeAsync((service, token) => service.AskAsync(TopicId, question, token), ct);
+
+    public Task<QaAnswer> GetChangesSinceLastRunAsync(CancellationToken ct) =>
+        WithFacadeAsync((service, token) => service.GetChangesSinceLastRunAsync(TopicId, token), ct);
+
     // Each operation gets its own facade and DbContext. Never hold a scope for a window.
     private Task<T> WithFacadeAsync<T>(
         Func<IMonitoringService, CancellationToken, Task<T>> action, CancellationToken ct) =>

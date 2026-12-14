@@ -8,7 +8,7 @@ using GesDelta.Core.Models;
 namespace GesDelta.App.ViewModels;
 
 // All state changes belong to the UI context. Only incoming progress needs dispatching.
-public sealed class MainWindowViewModel : INotifyPropertyChanged
+public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly IMonitoringSession _session;
     private readonly Action<Action> _dispatch;
@@ -42,6 +42,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         if (_pollInterval <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(pollInterval));
         _runCommand = new ActionCommand(() => { _ = RunNowAsync(); }, () => CanRun);
+        _showOverviewCommand = new ActionCommand(() => Navigate(WorkspacePage.Overview), () => !_closing);
+        _showKnowledgeCommand = new ActionCommand(() => Navigate(WorkspacePage.Knowledge), () => !_closing);
+        _showChatCommand = new ActionCommand(() => Navigate(WorkspacePage.Chat), () => !_closing);
+        _refreshDescriptionCommand = new ActionCommand(() => { _ = RefreshDescriptionAsync(); }, () => CanRefreshDescription);
+        _sendQuestionCommand = new ActionCommand(() => { _ = SendQuestionAsync(); }, () => CanSendQuestion);
+        _changesCommand = new ActionCommand(() => { _ = RequestChangesAsync(); }, () => CanUseChat);
         _session.Progress += OnProgress;
     }
 
@@ -58,9 +64,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         _status?.Enabled == true ? "Ожидание" : "Тема отключена";
     public string SchedulerText => _closing ? "Остановка…" : !_ready ? "Не запущен" :
         _status?.Enabled == false ? "Тема отключена" : "Подключён";
-    public string ActivityText => _activity;
+    public string ActivityText => !_ready || !_statusHealthy || IsBusy || _status?.Enabled != false
+        ? _activity : "Автоматические и ручные проверки отключены";
+    public string EmptyActivityText => _status?.Enabled == false
+        ? "Мониторинг отключён для этой темы. Здесь появятся события после следующего запуска."
+        : "События появятся при следующем запуске мониторинга.";
     public string Notice => string.Join("  ·  ", new[] { _startupNotice, _statusNotice, _operationNotice }
         .Where(s => !string.IsNullOrWhiteSpace(s)));
+    public bool HasNotice => !string.IsNullOrWhiteSpace(Notice);
     public string LastRunText => _status?.LastRun is { } run ? StatusLabel(run.Status) : "Запусков пока нет";
     public string LastRunNumber => _status?.LastRun is { } run ? $"Run #{run.RunId}" : "—";
     public string LastRunDate => _status?.LastRun is { } run ? LocalDate(run.StartedAt) : "—";
@@ -117,7 +128,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
-    private async Task RefreshStatusAsync(CancellationToken ct)
+    private async Task RefreshStatusAsync(CancellationToken ct, bool forceDescription = false)
     {
         // Serialize reads, including the immediate refresh after a manual Run.
         await _refreshGate.WaitAsync(ct);
@@ -129,7 +140,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             // A progress event can arrive while the database read is in flight.
             // Do not overwrite that newer UI state with an older snapshot.
             if (revision != _progressRevision)
+            {
+                // An explicit Description refresh is still meaningful while Run progress changes.
+                if (forceDescription)
+                    await RefreshDescriptionForVersionAsync(status.DescriptionVersionNo, true, ct);
                 return;
+            }
             _status = status;
             _statusHealthy = true;
             _observedRunning = status.IsRunning;
@@ -138,6 +154,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 _activity = "Ожидание следующей проверки";
             else if (status.IsRunning && Activity.Count == 0)
                 _activity = $"Выполняется Run #{status.ActiveRunId}";
+            NotifyState();
+            // This is still serialized by the refresh gate. The immutable file is read only
+            // on a version change, at startup, or on an explicit refresh request.
+            await RefreshDescriptionForVersionAsync(status.DescriptionVersionNo, forceDescription, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception)
@@ -230,7 +250,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             // Startup may still be creating the polling task. Wait for it first.
             if (_startTask is not null) await _startTask;
-            await Task.WhenAll(_pollTask ?? Task.CompletedTask, _runTask ?? Task.CompletedTask);
+            await Task.WhenAll(_pollTask ?? Task.CompletedTask, _runTask ?? Task.CompletedTask,
+                _descriptionRefreshTask ?? Task.CompletedTask, _chatTask ?? Task.CompletedTask);
         }
         finally
         {
@@ -248,12 +269,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private void NotifyState()
     {
         foreach (var name in new[] { nameof(TopicName), nameof(TopicIdText), nameof(IsBusy), nameof(CanRun),
-                     nameof(StatusText), nameof(SchedulerText), nameof(ActivityText), nameof(Notice),
+                     nameof(StatusText), nameof(SchedulerText), nameof(ActivityText), nameof(EmptyActivityText), nameof(Notice), nameof(HasNotice),
                      nameof(LastRunText), nameof(LastRunNumber), nameof(LastRunDate), nameof(FinishedDate),
                      nameof(TriggerText), nameof(TokensText), nameof(VersionText), nameof(PendingText),
                      nameof(IntervalText), nameof(LastRunError), nameof(HasActivity), nameof(HasNoActivity) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         _runCommand.RaiseCanExecuteChanged();
+        NotifyWorkspaceAvailability();
     }
 
     private static string LocalDate(DateTime time) => time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");

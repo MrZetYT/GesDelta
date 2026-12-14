@@ -10,5 +10,8 @@ public interface IMonitoringSession
     Task StartAsync(CancellationToken ct);
     Task<MonitoringStatus> GetStatusAsync(CancellationToken ct);
     Task<RunResult> RunNowAsync(CancellationToken ct);
+    Task<DescriptionSnapshot> GetDescriptionAsync(CancellationToken ct);
+    Task<QaAnswer> AskAsync(string question, CancellationToken ct);
+    Task<QaAnswer> GetChangesSinceLastRunAsync(CancellationToken ct);
     Task StopAsync();
 }

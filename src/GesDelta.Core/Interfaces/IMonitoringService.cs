@@ -1,4 +1,4 @@
-﻿using GesDelta.Core.Models;
+using GesDelta.Core.Models;
 
 namespace GesDelta.Core.Interfaces;
 
@@ -8,6 +8,7 @@ public interface IMonitoringService
     Task<CollectReport> CollectAsync(long topicId, CancellationToken ct);
     Task<RunResult> RunNowAsync(long topicId, CancellationToken ct);
     Task<MonitoringStatus> GetStatusAsync(long topicId, CancellationToken ct);
+    Task<DescriptionSnapshot> GetDescriptionAsync(long topicId, CancellationToken ct);
 
     Task<QaAnswer> AskAsync(long topicId, string question, CancellationToken ct);
     Task<QaAnswer> GetChangesSinceLastRunAsync(long topicId, CancellationToken ct);

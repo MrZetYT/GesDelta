@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GesDelta.App.ViewModels"
+        xmlns:core="using:GesDelta.Core.Models"
         x:Class="GesDelta.App.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         x:CompileBindings="True"
@@ -40,9 +41,45 @@
         <Style Selector="Button.primary:disabled">
             <Setter Property="Opacity" Value="0.45" />
         </Style>
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource BrandMuted}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.nav.selected">
+            <Setter Property="Background" Value="{StaticResource BrandDeepBlue}" />
+            <Setter Property="Foreground" Value="{StaticResource BrandDeltaTeal}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav:pointerover">
+            <Setter Property="Background" Value="{StaticResource BrandDeepBlue}" />
+            <Setter Property="Foreground" Value="{StaticResource BrandPolarWhite}" />
+        </Style>
+        <Style Selector="Border.chatBubble">
+            <Setter Property="Background" Value="{StaticResource BrandSidebar}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="Margin" Value="0,0,28,10" />
+        </Style>
+        <Style Selector="Border.chatBubble.user">
+            <Setter Property="Background" Value="{StaticResource BrandDeepBlue}" />
+            <Setter Property="Margin" Value="28,0,0,10" />
+        </Style>
+        <Style Selector="HyperlinkButton.sourceLink">
+            <Setter Property="Foreground" Value="{StaticResource BrandDeltaTeal}" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
     </Window.Styles>
     <Grid ColumnDefinitions="205,*">
-        <!-- A stable sidebar. Only the overview is implemented in this block. -->
+        <!-- The workspace changes views; the topic and the scheduler remain the same. -->
         <Border Background="{StaticResource BrandSidebar}" BorderBrush="{StaticResource BrandBorder}" BorderThickness="0,0,1,0" Padding="16">
             <Grid RowDefinitions="Auto,*,Auto">
                 <StackPanel Spacing="16">
@@ -53,11 +90,14 @@
                         <TextBlock Text="Агент-разведчик" Classes="muted" Margin="9,0,0,0" />
                     </StackPanel>
                     <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="10" Foreground="{StaticResource BrandMuted}" Margin="2,8,0,0" />
-                    <Border Background="{StaticResource BrandDeepBlue}" CornerRadius="8" Padding="12,10">
-                        <TextBlock Text="◈   Обзор" Foreground="{StaticResource BrandDeltaTeal}" FontWeight="SemiBold" />
-                    </Border>
-                    <TextBlock Text="База знаний" Foreground="{StaticResource BrandInactive}" Margin="12,0,0,0" />
-                    <TextBlock Text="Чат с агентом" Foreground="{StaticResource BrandInactive}" Margin="12,0,0,0" />
+                    <StackPanel Spacing="4">
+                        <Button Classes="nav" Classes.selected="{Binding IsOverviewPage}"
+                                Command="{Binding ShowOverviewCommand}" Content="◈   Обзор" />
+                        <Button Classes="nav" Classes.selected="{Binding IsKnowledgePage}"
+                                Command="{Binding ShowKnowledgeCommand}" Content="▤   База знаний" />
+                        <Button Classes="nav" Classes.selected="{Binding IsChatPage}"
+                                Command="{Binding ShowChatCommand}" Content="◉   Чат с агентом" />
+                    </StackPanel>
                 </StackPanel>
                 <Border Grid.Row="2" Classes="card" Padding="12">
                     <StackPanel Spacing="6">
@@ -69,7 +109,7 @@
                 </Border>
             </Grid>
         </Border>
-        <Grid Grid.Column="1" Margin="24,20" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
+        <Grid Grid.Column="1" Margin="24,20" RowDefinitions="Auto,Auto,*" RowSpacing="14">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <StackPanel Spacing="5" VerticalAlignment="Center">
                     <TextBlock Text="ПРЕДМЕТНАЯ ОБЛАСТЬ" Classes="muted" />
@@ -78,7 +118,12 @@
                 <Button Grid.Column="1" Classes="primary" Command="{Binding RunNowCommand}"
                         VerticalAlignment="Center" Content="▶  Запустить сейчас" />
             </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <TextBlock Grid.Row="1" Text="{Binding Notice}" Foreground="{StaticResource BrandSecondaryText}"
+                       FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasNotice}" />
+            <Grid Grid.Row="2">
+              <!-- Overview: the same status and progress bindings as in 7.1. -->
+              <Grid IsVisible="{Binding IsOverviewPage}" RowDefinitions="Auto,*" RowSpacing="14">
+               <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <Border Classes="card">
                     <StackPanel Spacing="8">
                         <TextBlock Text="СОСТОЯНИЕ" Classes="muted" />
@@ -102,8 +147,7 @@
                     </StackPanel>
                 </Border>
             </Grid>
-            <TextBlock Grid.Row="2" Text="{Binding Notice}" Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextWrapping="Wrap" />
-            <Grid Grid.Row="3" ColumnDefinitions="*,280" ColumnSpacing="12">
+            <Grid Grid.Row="1" ColumnDefinitions="*,280" ColumnSpacing="12">
                 <Border Classes="card">
                     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
                         <StackPanel Spacing="4">
@@ -116,7 +160,7 @@
                             <TextBlock Grid.Column="2" Text="СОБЫТИЕ" Classes="muted" />
                         </Grid>
                         <Grid Grid.Row="2">
-                            <TextBlock IsVisible="{Binding HasNoActivity}" Text="События появятся при следующем запуске. Планировщик выполняет проверку автоматически."
+                            <TextBlock IsVisible="{Binding HasNoActivity}" Text="{Binding EmptyActivityText}"
                                        Classes="muted" TextWrapping="Wrap" Margin="0,12" />
                             <ScrollViewer IsVisible="{Binding HasActivity}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding Activity}">
@@ -165,12 +209,124 @@
                                 <TextBlock Text="{Binding LastRunError}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Border Background="{StaticResource BrandDeepBlue}" CornerRadius="8" Padding="12" Margin="0,4,0,0">
-                                <TextBlock Text="Описание и чат подключаются в следующем блоке этапа 7. Настройка темы пока выполняется через CLI setup."
-                                           Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextWrapping="Wrap" />
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="Актуальное описание и ответы по накопленным данным доступны в соседних разделах."
+                                               Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextWrapping="Wrap" />
+                                    <Button Classes="nav" Command="{Binding ShowKnowledgeCommand}" Content="Открыть базу знаний →" />
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
+            </Grid>
+              </Grid>
+
+              <!-- Knowledge: show the committed, parsed Description. No file paths in the UI. -->
+              <Border IsVisible="{Binding IsKnowledgePage}" Classes="card">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="БАЗА ЗНАНИЙ" Classes="muted" />
+                            <TextBlock Text="Актуальное описание" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border CornerRadius="6" Background="{StaticResource BrandDeepBlue}" Padding="12,7">
+                                <TextBlock Text="{Binding DescriptionVersionText}" Foreground="{StaticResource BrandDeltaTeal}" FontWeight="SemiBold" />
+                            </Border>
+                            <Button Command="{Binding RefreshDescriptionCommand}" Content="Обновить" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Text="{Binding DescriptionStatus}" TextWrapping="Wrap" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" />
+                    <ProgressBar Grid.Row="2" IsVisible="{Binding DescriptionLoading}" IsIndeterminate="True" Height="4" Foreground="{StaticResource BrandDeltaTeal}" />
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding DescriptionSections}" Margin="0,0,8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:DescriptionSection">
+                                    <Border BorderBrush="{StaticResource BrandBorder}" BorderThickness="0,0,0,1" Padding="0,10,0,20" Margin="0,0,0,12">
+                                        <StackPanel Spacing="12">
+                                            <TextBlock Text="{Binding Title}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource BrandDeltaTeal}" TextWrapping="Wrap" />
+                                            <SelectableTextBlock Text="{Binding Text}" FontSize="15" LineHeight="23" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <Border Grid.Row="4" IsVisible="{Binding HasDescription}" Background="{StaticResource BrandSidebar}" CornerRadius="8" Padding="12">
+                        <TextBlock Text="[c:id] — идентификатор утверждения в базе знаний. Ссылки на материалы доступны в ответах агента."
+                                   Classes="muted" TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+              </Border>
+
+              <!-- QA is a read-only operation and is independent of the active monitoring Run. -->
+              <Border IsVisible="{Binding IsChatPage}" Classes="card">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="ИНТЕЛЛЕКТУАЛЬНЫЙ АГЕНТ" Classes="muted" />
+                            <TextBlock Text="Чат с GesDelta" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding ChatStatus}" FontSize="12" Foreground="{StaticResource BrandDeltaTeal}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="170" />
+                    </Grid>
+                    <Button Grid.Row="1" Classes="primary" Command="{Binding ChangesCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="◈   Что изменилось с прошлого запуска?" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="Быстрый запрос по базе данных · без вызова LLM" FontSize="11" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+                    <Grid Grid.Row="2">
+                        <Border IsVisible="{Binding HasNoMessages}" BorderBrush="{StaticResource BrandBorder}" BorderThickness="1" CornerRadius="10" Padding="20" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Спросите о накопленных знаниях" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="Агент отвечает по сохранённым материалам. Можно уточнить изменения за период или первое появление понятия."
+                                           TextWrapping="Wrap" Foreground="{StaticResource BrandSecondaryText}" />
+                                <TextBlock Text="• Что нового за последнюю неделю?" Foreground="{StaticResource BrandDeltaTeal}" TextWrapping="Wrap" />
+                                <TextBlock Text="• Когда впервые встретилось понятие «граф знаний»?" Foreground="{StaticResource BrandDeltaTeal}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <ScrollViewer x:Name="ChatScroll" IsVisible="{Binding HasMessages}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Messages}" Margin="0,0,8,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChatMessage">
+                                        <Border Classes="chatBubble" Classes.user="{Binding IsUser}">
+                                            <StackPanel Spacing="8">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Text="{Binding Author}" FontWeight="SemiBold" Foreground="{StaticResource BrandDeltaTeal}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Time}" Classes="muted" />
+                                                </Grid>
+                                                <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14" LineHeight="21" />
+                                                <StackPanel IsVisible="{Binding HasSources}" Spacing="3">
+                                                    <TextBlock Text="ИСТОЧНИКИ" Classes="muted" />
+                                                    <ItemsControl ItemsSource="{Binding Sources}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:ChatSourceLink">
+                                                                <HyperlinkButton Classes="sourceLink" NavigateUri="{Binding Uri}">
+                                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                                                </HyperlinkButton>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Details}" IsVisible="{Binding !IsUser}" Classes="muted" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+                        <ProgressBar Grid.ColumnSpan="2" IsVisible="{Binding ChatBusy}" IsIndeterminate="True" Height="4" Foreground="{StaticResource BrandDeltaTeal}" />
+                        <TextBox Grid.Row="1" Text="{Binding Question, Mode=TwoWay}" Watermark="Введите вопрос по предметной области…"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="76" MaxHeight="120" />
+                        <Button Grid.Row="1" Grid.Column="1" Classes="primary" Command="{Binding SendQuestionCommand}"
+                                VerticalAlignment="Stretch" VerticalContentAlignment="Center" Content="Отправить" />
+                    </Grid>
+                    <TextBlock Grid.Row="4" Text="Каждый вопрос обрабатывается отдельно, прошлые не учитываются. Формулируйте вопрос целиком: тема, период, понятие."
+                               Classes="muted" TextWrapping="Wrap" />
+                </Grid>
+              </Border>
             </Grid>
         </Grid>
     </Grid>
