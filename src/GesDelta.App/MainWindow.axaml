@@ -1,9 +1,177 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="using:GesDelta.App.ViewModels"
         x:Class="GesDelta.App.MainWindow"
-        Title="GesDelta.App">
-    Welcome to Avalonia!
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Title="GesDelta | Интеллектуальный мониторинг"
+        Width="1180" Height="760" MinWidth="900" MinHeight="600"
+        Background="{StaticResource BrandMidnight}" Foreground="{StaticResource BrandPolarWhite}"
+        Icon="avares://GesDelta.App/Assets/GesDelta.ico"
+        WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{StaticResource BrandSurface}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{StaticResource BrandMuted}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.metric">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{StaticResource BrandDeltaTeal}" />
+            <Setter Property="Foreground" Value="{StaticResource BrandMidnight}" />
+            <Setter Property="Padding" Value="18,12" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.primary:disabled">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+    </Window.Styles>
+    <Grid ColumnDefinitions="205,*">
+        <!-- A stable sidebar. Only the overview is implemented in this block. -->
+        <Border Background="{StaticResource BrandSidebar}" BorderBrush="{StaticResource BrandBorder}" BorderThickness="0,0,1,0" Padding="16">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <Image Source="avares://GesDelta.App/Assets/logo-dark.png"
+                               Width="171" Height="46" Stretch="Uniform"
+                               HorizontalAlignment="Left" />
+                        <TextBlock Text="Агент-разведчик" Classes="muted" Margin="9,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="10" Foreground="{StaticResource BrandMuted}" Margin="2,8,0,0" />
+                    <Border Background="{StaticResource BrandDeepBlue}" CornerRadius="8" Padding="12,10">
+                        <TextBlock Text="◈   Обзор" Foreground="{StaticResource BrandDeltaTeal}" FontWeight="SemiBold" />
+                    </Border>
+                    <TextBlock Text="База знаний" Foreground="{StaticResource BrandInactive}" Margin="12,0,0,0" />
+                    <TextBlock Text="Чат с агентом" Foreground="{StaticResource BrandInactive}" Margin="12,0,0,0" />
+                </StackPanel>
+                <Border Grid.Row="2" Classes="card" Padding="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="ПЛАНИРОВЩИК" Classes="muted" />
+                        <TextBlock Text="{Binding SchedulerText}" Foreground="{StaticResource BrandPolarWhite}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TopicIdText}" Classes="muted" />
+                        <TextBlock Text="Локальный режим · MVP" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+        <Grid Grid.Column="1" Margin="24,20" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="5" VerticalAlignment="Center">
+                    <TextBlock Text="ПРЕДМЕТНАЯ ОБЛАСТЬ" Classes="muted" />
+                    <TextBlock Text="{Binding TopicName}" FontSize="25" FontWeight="Bold" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding RunNowCommand}"
+                        VerticalAlignment="Center" Content="▶  Запустить сейчас" />
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="СОСТОЯНИЕ" Classes="muted" />
+                        <TextBlock Text="{Binding StatusText}" Classes="metric" Foreground="{StaticResource BrandPolarWhite}" />
+                        <TextBlock Text="{Binding ActivityText}" Classes="muted" TextWrapping="Wrap" />
+                        <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True" Height="4" Foreground="{StaticResource BrandDeltaTeal}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="ПОСЛЕДНИЙ ЗАПУСК" Classes="muted" />
+                        <TextBlock Text="{Binding LastRunText}" Classes="metric" />
+                        <TextBlock Text="{Binding LastRunDate}" Classes="muted" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="ТОКЕНЫ ПОСЛЕДНЕГО RUN" Classes="muted" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TokensText}" Classes="metric" />
+                        <TextBlock Text="{Binding LastRunNumber}" Classes="muted" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <TextBlock Grid.Row="2" Text="{Binding Notice}" Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextWrapping="Wrap" />
+            <Grid Grid.Row="3" ColumnDefinitions="*,280" ColumnSpacing="12">
+                <Border Classes="card">
+                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Активность агента" Classes="heading" />
+                            <TextBlock Text="Последние события мониторинга · новые сверху" Classes="muted" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Grid Grid.Row="1" ColumnDefinitions="72,90,*" ColumnSpacing="8" Margin="0,0,0,4">
+                            <TextBlock Text="ВРЕМЯ" Classes="muted" />
+                            <TextBlock Grid.Column="1" Text="ЭТАП" Classes="muted" />
+                            <TextBlock Grid.Column="2" Text="СОБЫТИЕ" Classes="muted" />
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <TextBlock IsVisible="{Binding HasNoActivity}" Text="События появятся при следующем запуске. Планировщик выполняет проверку автоматически."
+                                       Classes="muted" TextWrapping="Wrap" Margin="0,12" />
+                            <ScrollViewer IsVisible="{Binding HasActivity}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Activity}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ProgressEntry">
+                                            <Border BorderBrush="{StaticResource BrandBorder}" BorderThickness="0,0,0,1" Padding="0,9">
+                                                <Grid ColumnDefinitions="72,90,*" ColumnSpacing="8">
+                                                    <TextBlock Text="{Binding Time}" Classes="muted" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Stage}" Foreground="{StaticResource BrandDeltaTeal}" FontSize="12" TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Сведения о мониторинге" Classes="heading" TextWrapping="Wrap" />
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Интервал" Classes="muted" />
+                                <TextBlock Text="{Binding IntervalText}" FontSize="17" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Триггер последнего запуска" Classes="muted" />
+                                <TextBlock Text="{Binding TriggerText}" FontSize="15" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Завершён" Classes="muted" />
+                                <TextBlock Text="{Binding FinishedDate}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Версия описания" Classes="muted" />
+                                <TextBlock Text="{Binding VersionText}" FontSize="17" Foreground="{StaticResource BrandDeltaTeal}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Изменений в очереди" Classes="muted" />
+                                <TextBlock Text="{Binding PendingText}" FontSize="17" />
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Ошибка последнего Run" Classes="muted" />
+                                <TextBlock Text="{Binding LastRunError}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Background="{StaticResource BrandDeepBlue}" CornerRadius="8" Padding="12" Margin="0,4,0,0">
+                                <TextBlock Text="Описание и чат подключаются в следующем блоке этапа 7. Настройка темы пока выполняется через CLI setup."
+                                           Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
 </Window>

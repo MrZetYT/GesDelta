@@ -1,9 +1,19 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GesDelta.App.App"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
-
+             RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BrandMidnight">#0B1B37</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandDeepBlue">#183B72</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandDeltaTeal">#08CFC1</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandPolarWhite">#EDF3FA</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandSurface">#13294B</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandSidebar">#102343</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandBorder">#29466D</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandMuted">#A9BED8</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandSecondaryText">#C8D8EC</SolidColorBrush>
+        <SolidColorBrush x:Key="BrandInactive">#93A9C6</SolidColorBrush>
+    </Application.Resources>
     <Application.Styles>
         <FluentTheme />
     </Application.Styles>
